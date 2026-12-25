@@ -1,10 +1,14 @@
 <!doctype html>
 <html lang="pt-BR">
 <meta charset="utf-8">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="stylesheet" href="style.css">
 <body class="painel">
 <h1>Música da mesa</h1>
-<div id="mestre" hidden>
+<div class="tela"><div id="video"></div></div>
+<button id="entrar" class="principal" hidden>Ouvir música</button>
+<label class="linha volume">Volume <input type="range" id="volume" min="0" max="100" value="60"></label>
+<p id="erro" role="status"></p>
   <form id="form">
     <input id="link" placeholder="Cole o link do YouTube" required>
     <input id="nome" placeholder="Nome (ex.: Combate)">
@@ -15,16 +19,15 @@
   <div class="linha">
     <button id="pausa">Pausar</button>
     <button id="parar">Parar</button>
+    <button id="sync">Sincronizar</button>
     <label class="linha"><input type="checkbox" id="loop" checked style="width:auto;margin:0">Repetir</label>
   </div>
   <ul id="lista"></ul>
-</div>
-<p id="jogador" hidden>O mestre controla a música. Ajuste o volume no próprio player.</p>
-<p><button id="abrir">Abrir player</button></p>
 <script type="module">
-import { OBR, KEY, LISTA, abrirPlayer } from "./common.js";
+import { OBR, KEY, LISTA } from "./common.js";
 const $ = (id) => document.getElementById(id);
 let estado = null, lista = [];
+let yt = null, atualId = null, ajustar = false, espera;
 
 function idDoLink(texto) {
   try {
@@ -73,24 +76,86 @@ function desenhar() {
     return li;
   }));
 }
+function alvo(dur) {
+  let t = estado.pos + (estado.playing ? Math.max(0, Date.now() - estado.at) / 1000 : 0);
+  if (estado.loop && dur > 0) t %= dur;
+  return t;
+}
+// mostra o botão se o navegador bloqueou o som automático
+function conferir() {
+  clearTimeout(espera);
+  espera = setTimeout(() => {
+    $("entrar").hidden = !(estado?.playing && ![1, 3].includes(yt.getPlayerState()));
+  }, 2500);
+}
+function aplicar() {
+  if (!yt) return;
+  $("erro").textContent = "";
+  if (!estado) { yt.stopVideo(); atualId = null; $("entrar").hidden = true; return; }
+  if (estado.id !== atualId) {
+    atualId = estado.id;
+    ajustar = true;
+    const opcoes = { videoId: estado.id, startSeconds: alvo(0) };
+    estado.playing ? yt.loadVideoById(opcoes) : yt.cueVideoById(opcoes);
+  } else {
+    yt.seekTo(alvo(yt.getDuration()), true);
+    estado.playing ? yt.playVideo() : yt.pauseVideo();
+  }
+  conferir();
+}
+function mudou(e) {
+  if (!estado) return;
+  if (e.data === YT.PlayerState.PLAYING) {
+    $("entrar").hidden = true;
+    if (!estado.playing) return yt.pauseVideo();
+    const t = alvo(yt.getDuration());
+    if (ajustar && Math.abs(yt.getCurrentTime() - t) > 2) yt.seekTo(t, true);
+    ajustar = false;
+  }
+  if (e.data === YT.PlayerState.ENDED && estado.loop) { yt.seekTo(0, true); yt.playVideo(); }
+}
+function iniciarPlayer() {
+  try { $("volume").value = localStorage.getItem("volume") ?? 60; } catch {}
+  $("volume").oninput = () => {
+    yt?.unMute();
+    yt?.setVolume(+$("volume").value);
+    try { localStorage.setItem("volume", $("volume").value); } catch {}
+  };
+  $("entrar").onclick = () => { yt.unMute(); aplicar(); };
+  window.onYouTubeIframeAPIReady = () => {
+    const p = new YT.Player("video", {
+      width: "100%", height: "100%",
+      playerVars: { playsinline: 1, rel: 0 },
+      events: {
+        onReady: () => { yt = p; yt.setVolume(+$("volume").value); aplicar(); },
+        onStateChange: mudou,
+        onError: () => { $("erro").textContent = "Este vídeo não toca fora do YouTube. Escolha outro link."; },
+      },
+    });
+  };
+  const s = document.createElement("script");
+  s.src = "https://www.youtube.com/iframe_api";
+  document.head.append(s);
+}
 function receber(meta) {
-  estado = meta[KEY] || null;
+  const novo = meta[KEY] || null;
+  const mudouMusica = JSON.stringify(novo) !== JSON.stringify(estado);
+  estado = novo;
   lista = meta[LISTA] || [];
   desenhar();
+  if (mudouMusica) aplicar();
 }
 
 OBR.onReady(async () => {
-  const gm = (await OBR.player.getRole()) === "GM";
-  $("mestre").hidden = !gm;
-  $("jogador").hidden = gm;
   $("form").onsubmit = (e) => { e.preventDefault(); adicionar(true); };
   $("salvar").onclick = () => adicionar(false);
   $("pausa").onclick = () => gravar(KEY, { ...estado, pos: posAtual(), at: Date.now(), playing: !estado.playing });
   $("parar").onclick = () => gravar(KEY, null);
+  $("sync").onclick = aplicar;
   $("loop").onchange = () => estado && gravar(KEY, { ...estado, pos: posAtual(), at: Date.now(), loop: $("loop").checked });
-  $("abrir").onclick = abrirPlayer;
   OBR.room.onMetadataChange(receber);
   receber(await OBR.room.getMetadata());
+  iniciarPlayer();
 });
 </script>
 </body>

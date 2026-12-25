@@ -1,21 +1,14 @@
 <!doctype html><meta charset="utf-8">
 <script type="module">
-import { OBR, KEY, PLAYER_ID, abrirPlayer } from "./common.js";
+import { OBR, KEY } from "./common.js";
 OBR.onReady(() => {
-  let tocava = false;
-  async function ver(meta) {
-    const tem = !!meta[KEY];
-    if (tem === tocava) return;
-    tocava = tem;
-    if (tem) await abrirPlayer();
-    else await OBR.popover.close(PLAYER_ID);
-  }
-  async function iniciar() {
-    if (!(await OBR.scene.isReady())) return;
-    ver(await OBR.room.getMetadata());
+  let atual = null;
+  function ver(meta) {
+    const id = meta[KEY]?.id ?? null;
+    if (id && id !== atual) OBR.action.open();
+    atual = id;
   }
   OBR.room.onMetadataChange(ver);
-  OBR.scene.onReadyChange((pronta) => { if (pronta) { tocava = false; iniciar(); } });
-  iniciar();
+  OBR.room.getMetadata().then(ver);
 });
 </script>

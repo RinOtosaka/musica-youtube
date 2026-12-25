@@ -10,13 +10,17 @@
 
 Se usar outro nome de repositório, troque `/musica-youtube/` no manifest.json.
 
+## Atualizar da versão anterior
+Substitua os arquivos no repositório, apague player.html, espere o Pages
+publicar e **remova e adicione a extensão de novo** (a permissão de áudio mudou).
+
 ## Usar
-O mestre abre o ícone de música, cola o link e clica em Tocar. O player aparece
-no canto para todos; cada pessoa clica em **Ouvir música** uma vez (o navegador
-exige esse clique). Se não sair som, clique no play do próprio vídeo.
+Qualquer jogador cola o link e clica em Tocar. A caixa abre para todos quando
+uma faixa nova começa. O volume vale só para você. Se não sair som, clique em
+**Ouvir música** ou no play do vídeo.
 
 ## Limites
-- Vídeos com incorporação bloqueada não tocam.
-- Links de playlist: só o vídeo do link toca.
-- Anúncios do YouTube podem desalinhar; use **Sincronizar**.
-- O player precisa ficar aberto para tocar.
+- Deixe a caixa aberta: fechá-la pode interromper o som.
+- Em iPhone/iPad, use os botões de volume do aparelho.
+- Vídeos com incorporação bloqueada não tocam; de playlists, só o vídeo do link.
+- Anúncios podem desalinhar; use Sincronizar.
