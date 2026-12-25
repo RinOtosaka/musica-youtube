@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<link rel="stylesheet" href="style.css">
+<body class="painel">
+<h1>Música da mesa</h1>
+<div id="mestre" hidden>
+  <form id="form">
+    <input id="link" placeholder="Cole o link do YouTube" required>
+    <input id="nome" placeholder="Nome (ex.: Combate)">
+    <button class="principal">Tocar</button>
+    <button type="button" id="salvar">Só salvar</button>
+  </form>
+  <p id="aviso" role="status"></p>
+  <div class="linha">
+    <button id="pausa">Pausar</button>
+    <button id="parar">Parar</button>
+    <label class="linha"><input type="checkbox" id="loop" checked style="width:auto;margin:0">Repetir</label>
+  </div>
+  <ul id="lista"></ul>
+</div>
+<p id="jogador" hidden>O mestre controla a música. Ajuste o volume no próprio player.</p>
+<p><button id="abrir">Abrir player</button></p>
+<script type="module">
+import { OBR, KEY, LISTA, abrirPlayer } from "./common.js";
+const $ = (id) => document.getElementById(id);
+let estado = null, lista = [];
+
+function idDoLink(texto) {
+  try {
+    const u = new URL(texto.trim());
+    const host = u.hostname.replace(/^(www|m|music)\./, "");
+    let id = null;
+    if (host === "youtu.be") id = u.pathname.slice(1);
+    else if (host === "youtube.com")
+      id = u.searchParams.get("v") || u.pathname.match(/^\/(?:shorts|live|embed)\/([^/]+)/)?.[1];
+    return /^[\w-]{11}$/.test(id || "") ? id : null;
+  } catch { return null; }
+}
+const gravar = (chave, valor) => OBR.room.setMetadata({ [chave]: valor });
+const tocar = (id) => gravar(KEY, { id, playing: true, pos: 0, at: Date.now(), loop: $("loop").checked });
+const posAtual = () => estado.pos + (estado.playing ? (Date.now() - estado.at) / 1000 : 0);
+
+async function adicionar(tocarAgora) {
+  const id = idDoLink($("link").value);
+  if (!id) return ($("aviso").textContent = "Link inválido. Use o link de um vídeo do YouTube.");
+  $("aviso").textContent = "";
+  const nome = $("nome").value.trim().slice(0, 60) || `Faixa ${lista.length + 1}`;
+  if (!lista.some((f) => f.id === id)) {
+    if (lista.length >= 40) $("aviso").textContent = "Lista cheia (40). Remova uma faixa para salvar outra.";
+    else await gravar(LISTA, [...lista, { id, nome }]);
+  }
+  if (tocarAgora) await tocar(id);
+  $("form").reset();
+}
+
+function desenhar() {
+  $("pausa").textContent = estado && !estado.playing ? "Continuar" : "Pausar";
+  $("pausa").disabled = $("parar").disabled = !estado;
+  if (estado) $("loop").checked = estado.loop;
+  $("lista").replaceChildren(...lista.map((f) => {
+    const li = document.createElement("li");
+    li.className = estado?.id === f.id ? "atual" : "";
+    const nome = document.createElement("span");
+    nome.textContent = f.nome;
+    const play = document.createElement("button");
+    play.textContent = "Tocar";
+    play.onclick = () => tocar(f.id);
+    const del = document.createElement("button");
+    del.textContent = "Remover";
+    del.onclick = () => gravar(LISTA, lista.filter((x) => x.id !== f.id));
+    li.append(nome, play, del);
+    return li;
+  }));
+}
+function receber(meta) {
+  estado = meta[KEY] || null;
+  lista = meta[LISTA] || [];
+  desenhar();
+}
+
+OBR.onReady(async () => {
+  const gm = (await OBR.player.getRole()) === "GM";
+  $("mestre").hidden = !gm;
+  $("jogador").hidden = gm;
+  $("form").onsubmit = (e) => { e.preventDefault(); adicionar(true); };
+  $("salvar").onclick = () => adicionar(false);
+  $("pausa").onclick = () => gravar(KEY, { ...estado, pos: posAtual(), at: Date.now(), playing: !estado.playing });
+  $("parar").onclick = () => gravar(KEY, null);
+  $("loop").onchange = () => estado && gravar(KEY, { ...estado, pos: posAtual(), at: Date.now(), loop: $("loop").checked });
+  $("abrir").onclick = abrirPlayer;
+  OBR.room.onMetadataChange(receber);
+  receber(await OBR.room.getMetadata());
+});
+</script>
+</body>
+</html>

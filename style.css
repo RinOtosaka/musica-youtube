@@ -1,0 +1,17 @@
+@import url("https://fonts.googleapis.com/css2?family=Alegreya:wght@500;800&family=Alegreya+Sans:wght@400;700&display=swap");
+:root { --fundo:#241a2e; --faixa:#33263f; --texto:#f3eaf7; --suave:#b7a6c4; --latao:#e0b354; color-scheme:dark; }
+* { box-sizing:border-box; }
+html,body { margin:0; height:100%; background:var(--fundo); color:var(--texto); font:14px "Alegreya Sans",sans-serif; }
+h1 { font:800 22px Alegreya,serif; margin:0 0 10px; }
+button,input { font:inherit; border-radius:6px; padding:7px 10px; border:1px solid #574468; background:var(--faixa); color:var(--texto); }
+button { cursor:pointer; font-weight:700; }
+button.principal { background:var(--latao); border-color:var(--latao); color:#241a2e; }
+:focus-visible { outline:2px solid var(--latao); outline-offset:2px; }
+input { width:100%; margin-bottom:6px; }
+.linha { display:flex; gap:6px; align-items:center; }
+.painel { padding:14px; }
+ul { list-style:none; padding:0; margin:12px 0 0; }
+li { display:flex; gap:6px; align-items:center; padding:5px 0; border-top:1px solid #3d2e4a; }
+li span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+li.atual span { color:var(--latao); font-weight:700; }
+p { color:var(--suave); margin:8px 0; }

@@ -1,0 +1,14 @@
+{
+  "name": "Música do YouTube",
+  "version": "1.0.0",
+  "manifest_version": 1,
+  "description": "Toque links do YouTube para a mesa toda",
+  "action": {
+    "title": "Música",
+    "icon": "/musica-youtube/icon.svg",
+    "popover": "/musica-youtube/index.html",
+    "width": 340,
+    "height": 460
+  },
+  "background_url": "/musica-youtube/background.html"
+}
