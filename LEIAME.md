@@ -17,7 +17,8 @@ publicar e **remova e adicione a extensão de novo** (a permissão de áudio mud
 ## Usar
 Qualquer jogador cola o link e clica em Tocar. A caixa abre para todos quando
 uma faixa nova começa. O volume vale só para você. Se não sair som, clique em
-**Ouvir música** ou no play do vídeo.
+**Ouvir música**; se preciso, no play do vídeo que aparece.
+Arraste a barra de tempo para avançar ou voltar a música para todos.
 
 ## Limites
 - Deixe a caixa aberta: fechá-la pode interromper o som.

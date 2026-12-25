@@ -20,3 +20,5 @@ p { color:var(--suave); margin:8px 0; }
 #entrar { width:100%; margin-top:6px; }
 .volume { margin:10px 0; }
 .volume input { flex:1; margin:0; padding:0; accent-color:var(--latao); }
+.tela.oculta { position:absolute; left:-9999px; width:200px; }
+.volume span { font-variant-numeric:tabular-nums; }

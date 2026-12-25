@@ -5,8 +5,9 @@
 <link rel="stylesheet" href="style.css">
 <body class="painel">
 <h1>Música da mesa</h1>
-<div class="tela"><div id="video"></div></div>
+<div class="tela oculta" id="tela"><div id="video"></div></div>
 <button id="entrar" class="principal" hidden>Ouvir música</button>
+<div class="linha volume"><span id="atual">0:00</span><input type="range" id="tempo" min="0" max="0" value="0" aria-label="Tempo da música" disabled><span id="total">0:00</span></div>
 <label class="linha volume">Volume <input type="range" id="volume" min="0" max="100" value="60"></label>
 <p id="erro" role="status"></p>
   <form id="form">
@@ -76,6 +77,23 @@ function desenhar() {
     return li;
   }));
 }
+let arrastando = false;
+// o vídeo só aparece se o navegador bloquear o som, para a pessoa poder dar play nele
+function bloqueado(sim) {
+  $("entrar").hidden = !sim;
+  $("tela").classList.toggle("oculta", !sim);
+}
+const relogio = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+function mostrarTempo() {
+  const dur = yt && estado ? yt.getDuration() : 0;
+  $("tempo").disabled = !dur;
+  if (arrastando) return;
+  const t = !dur ? 0 : estado.playing ? yt.getCurrentTime() : Math.min(alvo(dur), dur);
+  $("tempo").max = Math.floor(dur);
+  $("tempo").value = Math.floor(t);
+  $("atual").textContent = relogio(t);
+  $("total").textContent = relogio(dur);
+}
 function alvo(dur) {
   let t = estado.pos + (estado.playing ? Math.max(0, Date.now() - estado.at) / 1000 : 0);
   if (estado.loop && dur > 0) t %= dur;
@@ -85,13 +103,13 @@ function alvo(dur) {
 function conferir() {
   clearTimeout(espera);
   espera = setTimeout(() => {
-    $("entrar").hidden = !(estado?.playing && ![1, 3].includes(yt.getPlayerState()));
+    bloqueado(!!estado?.playing && ![1, 3].includes(yt.getPlayerState()));
   }, 2500);
 }
 function aplicar() {
   if (!yt) return;
   $("erro").textContent = "";
-  if (!estado) { yt.stopVideo(); atualId = null; $("entrar").hidden = true; return; }
+  if (!estado) { yt.stopVideo(); atualId = null; bloqueado(false); return; }
   if (estado.id !== atualId) {
     atualId = estado.id;
     ajustar = true;
@@ -106,7 +124,7 @@ function aplicar() {
 function mudou(e) {
   if (!estado) return;
   if (e.data === YT.PlayerState.PLAYING) {
-    $("entrar").hidden = true;
+    bloqueado(false);
     if (!estado.playing) return yt.pauseVideo();
     const t = alvo(yt.getDuration());
     if (ajustar && Math.abs(yt.getCurrentTime() - t) > 2) yt.seekTo(t, true);
@@ -115,6 +133,12 @@ function mudou(e) {
   if (e.data === YT.PlayerState.ENDED && estado.loop) { yt.seekTo(0, true); yt.playVideo(); }
 }
 function iniciarPlayer() {
+  setInterval(mostrarTempo, 500);
+  $("tempo").oninput = () => { arrastando = true; $("atual").textContent = relogio(+$("tempo").value); };
+  $("tempo").onchange = async () => {
+    arrastando = false;
+    if (estado) await gravar(KEY, { ...estado, pos: +$("tempo").value, at: Date.now() });
+  };
   try { $("volume").value = localStorage.getItem("volume") ?? 60; } catch {}
   $("volume").oninput = () => {
     yt?.unMute();
