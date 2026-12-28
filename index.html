@@ -4,6 +4,11 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="stylesheet" href="style.css">
 <body class="painel">
+<nav class="abas">
+  <button type="button" id="abaMusica" aria-pressed="true">Música</button>
+  <button type="button" id="abaMiro" aria-pressed="false">Miro</button>
+</nav>
+<section id="musica">
 <h1>Música da mesa</h1>
 <div class="tela oculta" id="tela"><div id="video"></div></div>
 <button id="entrar" class="principal" hidden>Ouvir música</button>
@@ -24,6 +29,15 @@
     <label class="linha"><input type="checkbox" id="loop" checked style="width:auto;margin:0">Repetir</label>
   </div>
   <ul id="lista"></ul>
+</section>
+<section id="miro" hidden>
+  <h1>Quadro do Miro</h1>
+  <input id="miroLink" placeholder="Cole o link do quadro do Miro">
+  <button id="miroSalvar">Salvar para a sala</button>
+  <button id="miroLado" class="principal" disabled>Abrir ao lado do mapa</button>
+  <button id="miroGrande" disabled>Abrir em tela grande</button>
+  <p id="miroStatus" role="status">Carregando...</p>
+</section>
 <script type="module">
 import { OBR, KEY, LISTA } from "./common.js";
 const $ = (id) => document.getElementById(id);
@@ -78,8 +92,17 @@ function desenhar() {
   }));
 }
 let arrastando = false;
+function aba(nome) {
+  $("musica").classList.toggle("fora", nome !== "musica");
+  $("miro").hidden = nome !== "miro";
+  $("abaMusica").setAttribute("aria-pressed", nome === "musica");
+  $("abaMiro").setAttribute("aria-pressed", nome === "miro");
+}
+$("abaMusica").onclick = () => aba("musica");
+$("abaMiro").onclick = () => aba("miro");
 // o vídeo só aparece se o navegador bloquear o som, para a pessoa poder dar play nele
 function bloqueado(sim) {
+  if (sim) aba("musica"); // mostra o botão "Ouvir música"
   $("entrar").hidden = !sim;
   $("tela").classList.toggle("oculta", !sim);
 }
@@ -180,6 +203,51 @@ OBR.onReady(async () => {
   OBR.room.onMetadataChange(receber);
   receber(await OBR.room.getMetadata());
   iniciarPlayer();
+});
+</script>
+<script type="module">
+import { OBR, MIRO_KEY, POPOVER, toEmbed } from "./common.js";
+
+const $ = (id) => document.getElementById(id);
+
+async function open(fraction) {
+  const width = await OBR.viewport.getWidth();
+  const height = await OBR.viewport.getHeight();
+  await OBR.popover.close(POPOVER);
+  await OBR.popover.open({
+    id: POPOVER,
+    url: "/musica-youtube/board.html",
+    width: Math.round(width * fraction),
+    height: Math.round(height * 0.8),
+    anchorReference: "POSITION",
+    anchorPosition: { left: width - 10, top: height - 60 },
+    transformOrigin: { horizontal: "RIGHT", vertical: "BOTTOM" },
+    disableClickAway: true, // continua aberto ao clicar no mapa
+  });
+}
+
+function show(metadata) {
+  const has = Boolean(metadata[MIRO_KEY]);
+  $("miroLado").disabled = $("miroGrande").disabled = !has;
+  $("miroStatus").textContent = has ? "Quadro configurado." : "Nenhum quadro salvo ainda.";
+}
+
+OBR.onReady(async () => {
+  $("miroLado").onclick = () => open(0.45);
+  $("miroGrande").onclick = () => open(0.9);
+  $("miroSalvar").onclick = async () => {
+    const url = toEmbed($("miroLink").value);
+    if (!url) return ($("miroStatus").textContent = "Link inválido. Use o link do quadro (miro.com/app/board/...).");
+    try {
+      await OBR.room.setMetadata({ [MIRO_KEY]: url });
+      $("miroLink").value = "";
+    } catch (error) {
+      console.error(error);
+      $("miroStatus").textContent = "Não foi possível salvar o link.";
+    }
+  };
+  OBR.room.onMetadataChange(show);
+  show(await OBR.room.getMetadata());
 });
 </script>
 </body>

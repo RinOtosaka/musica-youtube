@@ -1,10 +1,10 @@
 {
-  "name": "Música do YouTube",
-  "version": "1.3.0",
+  "name": "Música e Miro",
+  "version": "1.4.0",
   "manifest_version": 1,
-  "description": "Toque links do YouTube para a mesa toda",
+  "description": "Música do YouTube e quadro do Miro para a mesa",
   "action": {
-    "title": "Música",
+    "title": "Mesa",
     "icon": "/musica-youtube/icon.svg",
     "popover": "/musica-youtube/index.html",
     "width": 340,

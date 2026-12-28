@@ -1,0 +1,73 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; flex-direction: column; font: 14px sans-serif; background: #222; color: #eee; }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; }
+  a { color: #b9adff; }
+  .min a, .min iframe, .min .size { display: none; }
+  .min header { justify-content: flex-end; }
+  button { margin-left: 4px; }
+  iframe { flex: 1; border: 0; background: #fff; }
+</style>
+<header>
+  <a id="tab" target="_blank" rel="noopener">Abrir em nova aba</a>
+  <div>
+    <button class="size" id="smaller" title="Diminuir">−</button>
+    <button class="size" id="bigger" title="Aumentar">+</button>
+    <button id="min">Minimizar</button>
+    <button id="close">Fechar</button>
+  </div>
+</header>
+<iframe id="frame" allow="fullscreen; clipboard-read; clipboard-write"></iframe>
+<script type="module">
+import { OBR, MIRO_KEY, POPOVER } from "./common.js";
+
+const frame = document.getElementById("frame");
+const tab = document.getElementById("tab");
+
+function show(metadata) {
+  const url = metadata[MIRO_KEY];
+  if (!url || frame.getAttribute("src") === url) return; // evita recarregar o quadro
+  frame.src = url;
+  tab.href = url.replace("/live-embed/", "/board/");
+}
+
+let size = null; // tamanho antes de minimizar
+
+async function resize(width, height) {
+  await OBR.popover.setWidth(POPOVER, Math.round(width));
+  await OBR.popover.setHeight(POPOVER, Math.round(height));
+}
+
+// Aumenta ou diminui, sem passar do tamanho da tela
+async function scale(factor) {
+  const maxWidth = (await OBR.viewport.getWidth()) - 20;
+  const maxHeight = (await OBR.viewport.getHeight()) - 80;
+  await resize(
+    Math.min(maxWidth, Math.max(320, window.innerWidth * factor)),
+    Math.min(maxHeight, Math.max(240, window.innerHeight * factor))
+  );
+}
+
+async function toggleMin() {
+  const minimizing = !size;
+  if (minimizing) size = [window.innerWidth, window.innerHeight];
+  document.body.classList.toggle("min", minimizing);
+  document.getElementById("min").textContent = minimizing ? "Restaurar" : "Minimizar";
+  if (minimizing) await resize(220, 40);
+  else {
+    await resize(...size);
+    size = null;
+  }
+}
+
+OBR.onReady(async () => {
+  document.getElementById("smaller").onclick = () => scale(0.8);
+  document.getElementById("bigger").onclick = () => scale(1.25);
+  document.getElementById("min").onclick = toggleMin;
+  document.getElementById("close").onclick = () => OBR.popover.close(POPOVER);
+  OBR.room.onMetadataChange(show);
+  show(await OBR.room.getMetadata());
+});
+</script>
