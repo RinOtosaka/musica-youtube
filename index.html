@@ -7,6 +7,7 @@
 <nav class="abas">
   <button type="button" id="abaMusica" aria-pressed="true">Música</button>
   <button type="button" id="abaMiro" aria-pressed="false">Miro</button>
+  <button type="button" id="abaChat" aria-pressed="false">Chat</button>
 </nav>
 <section id="musica">
 <h1>Música da mesa</h1>
@@ -37,6 +38,14 @@
   <button id="miroLado" class="principal" disabled>Abrir ao lado do mapa</button>
   <button id="miroGrande" disabled>Abrir em tela grande</button>
   <p id="miroStatus" role="status">Carregando...</p>
+</section>
+<section id="chat" hidden>
+  <h1>Conversa da mesa</h1>
+  <div id="mensagens" role="log" style="height:260px;overflow-y:auto;overflow-wrap:anywhere;margin-bottom:8px"></div>
+  <form id="chatForm">
+    <input id="chatTexto" maxlength="500" placeholder="Escreva sua mensagem" autocomplete="off" required>
+    <button id="chatEnviar" class="principal" disabled>Enviar</button>
+  </form>
 </section>
 <script type="module">
 import { OBR, KEY, LISTA } from "./common.js";
@@ -95,6 +104,9 @@ let arrastando = false;
 function aba(nome) {
   $("musica").classList.toggle("fora", nome !== "musica");
   $("miro").hidden = nome !== "miro";
+  $("chat").hidden = nome !== "chat";
+  $("abaChat").setAttribute("aria-pressed", nome === "chat");
+  document.dispatchEvent(new CustomEvent("aba", { detail: nome }));
   $("abaMusica").setAttribute("aria-pressed", nome === "musica");
   $("abaMiro").setAttribute("aria-pressed", nome === "miro");
 }
@@ -248,6 +260,55 @@ OBR.onReady(async () => {
   };
   OBR.room.onMetadataChange(show);
   show(await OBR.room.getMetadata());
+});
+</script>
+
+<script type="module">
+import { OBR } from "./common.js";
+import { CANAL, historico, guardar, marcarAba } from "./chat.js";
+
+const $ = (id) => document.getElementById(id);
+
+function desenhar() {
+  $("mensagens").replaceChildren(...historico().map((m) => {
+    const p = document.createElement("p");
+    p.textContent = `${m.autor}: ${m.texto}`;
+    return p;
+  }));
+  $("mensagens").scrollTop = $("mensagens").scrollHeight;
+}
+
+OBR.onReady(() => {
+  marcarAba(false);
+  $("abaChat").onclick = () => $("chat").hidden && abrirChat();
+  function abrirChat() {
+    for (const [id, visivel] of [["musica", false], ["miro", false], ["chat", true]]) {
+      if (id === "musica") $(id).classList.toggle("fora", !visivel);
+      else $(id).hidden = !visivel;
+    }
+    $("abaMusica").setAttribute("aria-pressed", "false");
+    $("abaMiro").setAttribute("aria-pressed", "false");
+    $("abaChat").setAttribute("aria-pressed", "true");
+    marcarAba(true);
+    OBR.action.setBadgeText(undefined);
+    desenhar();
+  }
+  document.addEventListener("aba", () => marcarAba(false));
+  OBR.action.onOpenChange((aberta) => {
+    if (aberta && !$("chat").hidden) { OBR.action.setBadgeText(undefined); desenhar(); }
+  });
+  OBR.broadcast.onMessage(CANAL, ({ data }) => { guardar(data); desenhar(); });
+
+  $("chatForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const texto = $("chatTexto").value.trim();
+    if (!texto) return;
+    const msg = { id: crypto.randomUUID(), de: OBR.player.id, autor: await OBR.player.getName(), texto };
+    await OBR.broadcast.sendMessage(CANAL, msg, { destination: "ALL" });
+    $("chatTexto").value = "";
+  };
+  $("chatEnviar").disabled = false;
+  desenhar();
 });
 </script>
 </body>

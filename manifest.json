@@ -1,6 +1,6 @@
 {
   "name": "Música e Miro",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "manifest_version": 1,
   "description": "Música do YouTube e quadro do Miro para a mesa",
   "action": {
