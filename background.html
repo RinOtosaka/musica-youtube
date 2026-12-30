@@ -1,13 +1,14 @@
 <!doctype html><meta charset="utf-8">
 <script type="module">
 import { OBR, KEY } from "./common.js";
-import { CANAL, guardar, naAbaChat } from "./chat.js";
+import { CANAL, guardar, naAbaChat, tocarAviso } from "./chat.js";
 OBR.onReady(() => {
   // Chat: guarda a mensagem e mostra um número no ícone
   OBR.broadcast.onMessage(CANAL, async ({ data }) => {
     guardar(data);
     if (data.de === OBR.player.id) return;
     if ((await OBR.action.isOpen()) && naAbaChat()) return;
+    tocarAviso();
     const n = Number(await OBR.action.getBadgeText()) || 0;
     await OBR.action.setBadgeText(String(n + 1));
   });

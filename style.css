@@ -28,3 +28,7 @@ p { color:var(--suave); margin:8px 0; }
 .fora { position:absolute; left:-9999px; width:312px; }
 #miro button { width:100%; margin-bottom:8px; }
 button:disabled { opacity:.5; cursor:default; }
+.midia { display:block; max-width:100%; max-height:160px; margin-top:4px; border-radius:6px; }
+#emojis { display:grid; grid-template-columns:repeat(8,1fr); gap:2px; margin-top:6px; }
+#emojis[hidden] { display:none; }
+#emojis button { padding:4px 0; font-size:18px; }
