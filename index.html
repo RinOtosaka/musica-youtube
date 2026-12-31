@@ -306,7 +306,7 @@ OBR.onReady(async () => {
 </script>
 
 <script type="module">
-import { OBR, LIVRO, livros, prints } from "./common.js";
+import { OBR, LIVRO, livros, prints } from "./common.js?v=1.10.1";
 
 async function abrirLivro(fracao, busca = "") {
   const width = await OBR.viewport.getWidth();
@@ -314,7 +314,7 @@ async function abrirLivro(fracao, busca = "") {
   await OBR.popover.close(LIVRO);
   await OBR.popover.open({
     id: LIVRO,
-    url: `/musica-youtube/livro.html${busca}`,
+    url: `/musica-youtube/livro.html${busca || "?"}&v=1.10.1`,
     width: Math.round(width * fracao),
     height: Math.round(height * 0.8),
     anchorReference: "POSITION",
