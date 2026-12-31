@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <meta charset="utf-8">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=1.11">
 <body class="painel">
 <nav class="abas">
   <button type="button" id="abaMusica" aria-pressed="true">Música</button>
@@ -14,24 +14,25 @@
 <h1>Música da mesa</h1>
 <div class="tela oculta" id="tela"><div id="video"></div></div>
 <button id="entrar" class="principal" hidden>Ouvir música</button>
-<div class="linha volume"><span id="atual">0:00</span><input type="range" id="tempo" min="0" max="0" value="0" aria-label="Tempo da música" disabled><span id="total">0:00</span></div>
+<div class="cartao">
+<div class="linha"><span id="atual">0:00</span><input type="range" id="tempo" min="0" max="0" value="0" aria-label="Tempo da música" disabled style="flex:1;margin:0;padding:0;accent-color:var(--latao)"><span id="total">0:00</span></div>
+<div class="linha" style="margin:8px 0">
+  <button id="pausa" style="flex:1">Pausar</button>
+  <button id="parar" style="flex:1">Parar</button>
+  <button id="sync" style="flex:1">Sincronizar</button>
+</div>
 <label class="linha volume">Volume <input type="range" id="volume" min="0" max="100" value="60"></label>
-<label class="linha"><input type="checkbox" id="ouvir" checked style="width:auto;margin:0">Tocar música neste aparelho</label>
-<p>Internet lenta? Desmarque: o vídeo deixa de ser baixado só para você.</p>
+<label class="linha"><input type="checkbox" id="loop" checked style="width:auto;margin:0">Repetir</label>
+<label class="linha"><input type="checkbox" id="ouvir" checked style="width:auto;margin:0">Tocar neste aparelho (desmarque se a internet for lenta)</label>
 <p id="erro" role="status"></p>
-  <form id="form">
+</div>
+  <form id="form" class="cartao">
     <input id="link" placeholder="Cole o link do YouTube" required>
     <input id="nome" placeholder="Nome (ex.: Combate)">
-    <button class="principal">Tocar</button>
-    <button type="button" id="salvar">Só salvar</button>
+    <div class="linha"><button class="principal" style="flex:1">Tocar</button>
+    <button type="button" id="salvar" style="flex:1">Só salvar</button></div>
   </form>
   <p id="aviso" role="status"></p>
-  <div class="linha">
-    <button id="pausa">Pausar</button>
-    <button id="parar">Parar</button>
-    <button id="sync">Sincronizar</button>
-    <label class="linha"><input type="checkbox" id="loop" checked style="width:auto;margin:0">Repetir</label>
-  </div>
   <ul id="lista"></ul>
 </section>
 <section id="miro" hidden>
@@ -306,7 +307,7 @@ OBR.onReady(async () => {
 </script>
 
 <script type="module">
-import { OBR, LIVRO, livros, prints } from "./common.js?v=1.10.1";
+import { OBR, LIVRO, livros, prints } from "./common.js?v=1.11";
 
 async function abrirLivro(fracao, busca = "") {
   const width = await OBR.viewport.getWidth();
@@ -314,7 +315,7 @@ async function abrirLivro(fracao, busca = "") {
   await OBR.popover.close(LIVRO);
   await OBR.popover.open({
     id: LIVRO,
-    url: `/musica-youtube/livro.html${busca || "?"}&v=1.10.1`,
+    url: `/musica-youtube/livro.html${busca || "?"}&v=1.11`,
     width: Math.round(width * fracao),
     height: Math.round(height * 0.8),
     anchorReference: "POSITION",

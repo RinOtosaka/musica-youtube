@@ -1,67 +1,80 @@
 <!doctype html>
 <html lang="pt-BR">
 <meta charset="utf-8">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=1.11">
 <style>
   body { display:flex; flex-direction:column; }
-  .barra { display:flex; flex-wrap:wrap; gap:6px; padding:6px; align-items:center; }
-  .barra input, .barra select { width:auto; margin:0; min-width:0; }
-  #capitulo, #busca { flex:1; }
-  #pagina { width:64px; }
+  .barra { display:flex; gap:6px; align-items:center; padding:6px 8px; }
+  .barra input, .barra select, #menu input, #menu select { margin:0; min-width:0; }
+  select { font:inherit; border-radius:6px; padding:7px; border:1px solid #574468; background:var(--faixa); color:var(--texto); }
+  .icone { padding:7px 0; width:34px; flex:none; }
+  #titulo, #nomeLivro { flex:1; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-weight:700; }
+  #leitor { position:relative; display:flex; flex-direction:column; flex:1; min-height:0; }
   #area { flex:1; overflow:auto; background:#15101b; }
   #papel { position:relative; margin:0 auto; width:max-content; }
   canvas { display:block; }
   .marca { position:absolute; background:#ffd400; opacity:.45; mix-blend-mode:multiply; pointer-events:none; }
-  #estante, #partes { flex:1; }
-  #nomeParte, #prints { flex:1; }
   .recortando #folha { cursor:crosshair; touch-action:none; }
   #selecao { position:absolute; border:2px dashed #c0392b; background:#c0392b22; pointer-events:none; }
+  #status { margin:0; padding:4px 8px; font-size:13px; }
+  #status:empty { display:none; }
+  #pagina { width:56px; text-align:center; }
+  #busca { flex:1; width:40px; }
+  #rodape { justify-content:center; }
+  #menu { position:absolute; inset:0; overflow:auto; padding:8px; background:var(--fundo); z-index:2; }
+  #menu select, #menu input:not([type=file]) { width:100%; margin-bottom:8px; }
+  #menu input[type=file] { border:0; padding:0; background:none; font-size:13px; }
+  #menu label { display:block; color:var(--suave); }
+  .par { display:flex; gap:6px; } .par button { flex:1; }
+  .min #leitor, .min .extra { display:none; }
   #ver { position:fixed; inset:0; display:flex; flex-direction:column; background:var(--fundo); z-index:5; }
-  #ver[hidden], #selecao[hidden] { display:none; }
   #ver div:last-child { flex:1; overflow:auto; text-align:center; }
   #imagem { max-width:100%; }
-  #status { margin:4px 8px; }
-  .min #leitor, .min .extra { display:none; }
-  #leitor { display:flex; flex-direction:column; flex:1; min-height:0; }
 </style>
 <body>
 <div class="barra">
-  <label class="extra">Escolher PDF <input type="file" id="arquivo" accept="application/pdf" multiple></label>
-  <span style="flex:1"></span>
-  <button id="min">Minimizar</button>
-  <button id="fechar">Fechar</button>
+  <button id="abrirMenu" class="principal extra" aria-expanded="false">Biblioteca</button>
+  <span id="nomeLivro"></span>
+  <button id="min" class="icone" title="Minimizar">_</button>
+  <button id="fechar" class="icone" title="Fechar">✕</button>
 </div>
 <div id="leitor">
-  <div class="barra">
-    <select id="estante" aria-label="Meus PDFs"></select>
-    <button id="remover">Remover PDF</button>
-  </div>
-  <form class="barra" id="salvarParte">
-    <select id="partes" aria-label="Partes salvas"></select>
-    <button type="button" id="apagarParte">Apagar parte</button>
-    <input id="nomeParte" maxlength="60" placeholder="Nome desta parte (ex.: Magias)">
-    <button>Salvar página</button>
+  <form class="barra" id="procurar">
+    <input id="busca" placeholder="Procurar no livro">
+    <button>Buscar</button>
   </form>
-  <div class="barra">
-    <select id="capitulo" aria-label="Capítulos" hidden></select>
-    <button id="ant" title="Página anterior">◀</button>
+  <p id="status" role="status"></p>
+  <div id="area"><div id="papel"><canvas id="folha"></canvas><div id="marcas"></div><div id="selecao" hidden></div></div></div>
+  <div class="barra" id="rodape">
+    <button id="ant" class="icone" title="Página anterior">◀</button>
     <input id="pagina" type="number" min="1" aria-label="Página">
     <span id="total"></span>
-    <button id="prox" title="Próxima página">▶</button>
-    <button id="menos" title="Diminuir zoom">−</button>
-    <button id="mais" title="Aumentar zoom">+</button>
+    <button id="prox" class="icone" title="Próxima página">▶</button>
+    <span style="flex:1"></span>
+    <button id="menos" class="icone" title="Diminuir zoom">−</button>
+    <button id="mais" class="icone" title="Aumentar zoom">+</button>
   </div>
-  <form class="barra" id="procurar">
-    <input id="busca" placeholder="Procurar (ex.: bola de fogo)">
-    <button>Próximo resultado</button>
-  </form>
-  <div class="barra">
-    <button id="recortar" aria-pressed="false">Recortar print</button>
-    <label>Adicionar imagem <input type="file" id="arquivoPrint" accept="image/*" multiple></label>
-    <select id="prints" aria-label="Prints salvos"></select>
+  <div id="menu" hidden>
+    <div class="cartao">
+      <h2>Livros</h2>
+      <select id="estante" aria-label="Meus PDFs"></select>
+      <select id="capitulo" aria-label="Capítulos" hidden></select>
+      <label>Adicionar PDF <input type="file" id="arquivo" accept="application/pdf" multiple></label>
+      <button id="remover">Remover PDF</button>
+    </div>
+    <form class="cartao" id="salvarParte">
+      <h2>Salvar desta página</h2>
+      <input id="nomeParte" maxlength="60" placeholder="Nome (ex.: Magias)">
+      <div class="par"><button>Salvar página</button><button type="button" id="recortar" aria-pressed="false">Recortar print</button></div>
+    </form>
+    <div class="cartao">
+      <h2>Salvos</h2>
+      <select id="partes" aria-label="Partes salvas"></select>
+      <button type="button" id="apagarParte">Apagar parte</button>
+      <select id="prints" aria-label="Prints salvos" style="margin-top:8px"></select>
+      <label>Adicionar imagem <input type="file" id="arquivoPrint" accept="image/*" multiple></label>
+    </div>
   </div>
-  <p id="status" role="status">Escolha um ou mais PDFs. Eles ficam salvos só neste aparelho.</p>
-  <div id="area"><div id="papel"><canvas id="folha"></canvas><div id="marcas"></div><div id="selecao" hidden></div></div></div>
 </div>
 <div id="ver" hidden>
   <div class="barra">
@@ -72,7 +85,7 @@
   <div><img id="imagem" alt=""></div>
 </div>
 <script type="module">
-import { OBR, LIVRO, ESTANTE, livros, PRINTS, prints } from "./common.js?v=1.10.1";
+import { OBR, LIVRO, ESTANTE, livros, PRINTS, prints } from "./common.js?v=1.11";
 import * as pdfjs from "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs";
 const CDN = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/";
 pdfjs.GlobalWorkerOptions.workerSrc = CDN + "build/pdf.worker.min.mjs";
@@ -186,6 +199,7 @@ function mostrarEstante() {
   $("partes").replaceChildren(new Option("Partes salvas...", ""), ...(livro?.marcas ?? []).map((m, i) => new Option(`${m.nome} (p. ${m.pagina})`, i)));
   $("partes").value = parte;
   $("remover").disabled = !livro;
+  $("nomeLivro").textContent = livro?.nome ?? "";
   $("apagarParte").disabled = parte === "";
 }
 
@@ -284,9 +298,9 @@ $("arquivo").onchange = async () => {
   $("arquivo").value = "";
   mostrarEstante();
   navigator.storage?.persist?.();
-  if (ultimo) await abrir(ultimo);
+  if (ultimo) { menu(false); await abrir(ultimo); }
 };
-$("estante").onchange = () => $("estante").value && abrir($("estante").value);
+$("estante").onchange = () => { if ($("estante").value) { menu(false); abrir($("estante").value); } };
 
 let confirmar;
 $("remover").onclick = async () => {
@@ -327,7 +341,7 @@ $("partes").onchange = () => {
   parte = $("partes").value;
   const m = livros().find((l) => l.id === atual)?.marcas[parte];
   $("apagarParte").disabled = !m;
-  if (m) ir(m.pagina);
+  if (m) { menu(false); ir(m.pagina); }
 };
 $("apagarParte").onclick = () => {
   mudarAtual((l) => l.marcas.splice(+parte, 1));
@@ -338,7 +352,7 @@ $("apagarParte").onclick = () => {
 $("ant").onclick = () => ir(pagina - 1);
 $("prox").onclick = () => ir(pagina + 1);
 $("pagina").onchange = () => ir(+$("pagina").value);
-$("capitulo").onchange = () => { if ($("capitulo").value) ir(+$("capitulo").value); $("capitulo").value = ""; };
+$("capitulo").onchange = () => { if ($("capitulo").value) { menu(false); ir(+$("capitulo").value); } $("capitulo").value = ""; };
 $("menos").onclick = () => { zoom = Math.max(0.5, zoom / 1.25); desenhar(); };
 $("mais").onclick = () => { zoom = Math.min(4, zoom * 1.25); desenhar(); };
 
@@ -350,7 +364,8 @@ OBR.onReady(() => {
     const [w, h] = minimizar ? [260, 50] : tamanho;
     tamanho = minimizar ? [window.innerWidth, window.innerHeight] : null;
     document.body.classList.toggle("min", minimizar);
-    $("min").textContent = minimizar ? "Restaurar" : "Minimizar";
+    $("min").textContent = minimizar ? "▢" : "_";
+    $("min").title = minimizar ? "Restaurar" : "Minimizar";
     await OBR.popover.setWidth(LIVRO, w);
     await OBR.popover.setHeight(LIVRO, h);
     if (!minimizar) desenhar();
@@ -385,7 +400,7 @@ async function verPrint(id) {
     $("ver").hidden = false;
   } catch { status("Não foi possível abrir o print."); }
 }
-$("prints").onchange = () => { verPrint($("prints").value); $("prints").value = ""; };
+$("prints").onchange = () => { menu(false); verPrint($("prints").value); $("prints").value = ""; };
 $("voltar").onclick = () => ($("ver").hidden = true);
 $("apagarPrint").onclick = async () => {
   if ($("apagarPrint").textContent !== "Confirmar") {
@@ -425,6 +440,7 @@ $("recortar").onclick = () => {
   if (!doc) return status("Abra um PDF primeiro.");
   const ligar = !$("area").classList.contains("recortando");
   recorte(ligar);
+  menu(false);
   status(ligar ? "Dê um nome (opcional) e arraste sobre a parte que quer salvar." : "");
 };
 const ponto = (e) => {
@@ -457,6 +473,14 @@ $("folha").onpointerup = (e) => {
   tela.toBlob((b) => b && guardarPrint(b, nome), "image/png");
 };
 
+function menu(aberto) {
+  $("menu").hidden = !aberto;
+  $("abrirMenu").setAttribute("aria-expanded", aberto);
+  $("abrirMenu").textContent = aberto ? "Voltar" : "Biblioteca";
+  if (aberto) recorte(false);
+}
+$("abrirMenu").onclick = () => menu($("menu").hidden);
+
 // Quem usou a primeira versão tinha um PDF só: entra na estante
 try {
   if (!livros().length && (await banco("readonly", (s) => s.count("livro")))) {
@@ -470,6 +494,7 @@ const pedidoUrl = new URLSearchParams(location.search);
 const inicial = livros().find((l) => l.id === pedidoUrl.get("livro")) ?? livros()[0];
 if (inicial) abrir(inicial.id, +pedidoUrl.get("pagina") || undefined);
 mostrarPrints();
+if (!inicial) menu(true);
 if (pedidoUrl.get("print")) verPrint(pedidoUrl.get("print"));
 </script>
 </body>

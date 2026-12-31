@@ -32,3 +32,15 @@ button:disabled { opacity:.5; cursor:default; }
 #emojis { display:grid; grid-template-columns:repeat(8,1fr); gap:2px; margin-top:6px; }
 #emojis[hidden] { display:none; }
 #emojis button { padding:4px 0; font-size:18px; }
+
+/* rolagem continua funcionando, só a barra some */
+* { scrollbar-width:none; }
+::-webkit-scrollbar { display:none; }
+[hidden] { display:none !important; }
+.abas { gap:2px; padding:3px; background:var(--faixa); border-radius:9px; }
+.abas button { border:0; background:transparent; color:var(--suave); }
+.abas button[aria-pressed="true"] { background:var(--latao); color:#241a2e; }
+h1 { font-size:18px; }
+.cartao { background:#2d2138; border-radius:10px; padding:10px; margin-bottom:10px; }
+.cartao > :last-child { margin-bottom:0; }
+.cartao h2 { font:800 15px Alegreya,serif; margin:0 0 8px; }
