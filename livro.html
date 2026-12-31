@@ -94,7 +94,7 @@ pdfjs.GlobalWorkerOptions.workerSrc = CDN + "build/pdf.worker.min.mjs";
 const $ = (id) => document.getElementById(id);
 let doc = null, pagina = 1, zoom = 1, tarefa = null, pedido = 0, busca = 0;
 const textos = new Map();
-let atual = null, marcado = "", rolar = false, parte = "";
+let achado = 0, atual = null, marcado = "", rolar = false, parte = "";
 const status = (t) => ($("status").textContent = t);
 
 // O PDF fica no IndexedDB deste navegador; nada é enviado para a sala
@@ -263,17 +263,17 @@ $("procurar").onsubmit = async (e) => {
   e.preventDefault();
   const termo = limpar($("busca").value.trim()), pdf = doc, meu = ++busca;
   if (!pdf || !termo) return;
-  // termo novo começa na página atual; repetido vai para a próxima
-  const primeiro = termo === marcado ? 1 : 0;
+  // termo novo procura desde a página 1; repetido segue do último resultado
+  if (termo !== marcado) achado = 0;
   marcado = termo;
-  for (let i = primeiro; i < primeiro + pdf.numPages; i++) {
-    const n = ((pagina - 1 + i) % pdf.numPages) + 1;
+  for (let i = 0; i < pdf.numPages; i++) {
+    const n = ((achado + i) % pdf.numPages) + 1;
     if (!textos.has(n)) {
       const { items } = await (await pdf.getPage(n)).getTextContent();
       if (meu !== busca) return;
       textos.set(n, indexar(items).texto);
     }
-    if (textos.get(n).includes(termo)) { rolar = true; status(`Encontrado na página ${n}.`); return ir(n); }
+    if (textos.get(n).includes(termo)) { rolar = true; achado = n; status(`Encontrado na página ${n}.`); return ir(n); }
     if (i % 10 === 0) status(`Procurando... ${i} de ${pdf.numPages}`);
   }
   status("Nada encontrado. PDFs escaneados (só imagem) não permitem busca.");
