@@ -19,3 +19,14 @@ export function toEmbed(link) {
     return null;
   }
 }
+
+// Estante do livro: nomes, páginas e partes salvas (os PDFs ficam no IndexedDB)
+export const ESTANTE = "mesa.livros";
+export function livros() {
+  try { return JSON.parse(localStorage.getItem(ESTANTE)) || []; } catch { return []; }
+}
+
+export const PRINTS = "mesa.prints";
+export function prints() {
+  try { return JSON.parse(localStorage.getItem(PRINTS)) || []; } catch { return []; }
+}

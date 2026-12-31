@@ -46,7 +46,8 @@
   <h1>Livro do jogador</h1>
   <button id="livroLado" class="principal" style="width:100%;margin-bottom:8px" disabled>Abrir ao lado do mapa</button>
   <button id="livroGrande" style="width:100%" disabled>Abrir em tela grande</button>
-  <p>Cada pessoa escolhe o próprio PDF, que fica salvo só no aparelho dela.</p>
+  <p>Cada pessoa escolhe os próprios PDFs, que ficam salvos só no aparelho dela.</p>
+  <ul id="atalhos"></ul>
 </section>
 <section id="chat" hidden>
   <h1>Conversa da mesa</h1>
@@ -305,15 +306,15 @@ OBR.onReady(async () => {
 </script>
 
 <script type="module">
-import { OBR, LIVRO } from "./common.js";
+import { OBR, LIVRO, livros, prints } from "./common.js";
 
-async function abrirLivro(fracao) {
+async function abrirLivro(fracao, busca = "") {
   const width = await OBR.viewport.getWidth();
   const height = await OBR.viewport.getHeight();
   await OBR.popover.close(LIVRO);
   await OBR.popover.open({
     id: LIVRO,
-    url: "/musica-youtube/livro.html",
+    url: `/musica-youtube/livro.html${busca}`,
     width: Math.round(width * fracao),
     height: Math.round(height * 0.8),
     anchorReference: "POSITION",
@@ -323,7 +324,26 @@ async function abrirLivro(fracao) {
   });
 }
 
+// Atalhos para os PDFs e partes salvas
+function atalhos() {
+  const linha = (texto, busca) => {
+    const li = document.createElement("li");
+    const nome = Object.assign(document.createElement("span"), { textContent: texto });
+    const botao = Object.assign(document.createElement("button"), { textContent: "Abrir" });
+    botao.onclick = () => abrirLivro(0.4, busca);
+    li.append(nome, botao);
+    return li;
+  };
+  document.getElementById("atalhos").replaceChildren(...livros().flatMap((l) => [
+    linha(l.nome, `?livro=${l.id}`),
+    ...l.marcas.map((m) => linha(`↳ ${m.nome} (p. ${m.pagina})`, `?livro=${l.id}&pagina=${m.pagina}`)),
+  ]), ...prints().map((p) => linha(`Print: ${p.nome}`, `?print=${p.id}`)));
+}
+
 OBR.onReady(() => {
+  atalhos();
+  addEventListener("storage", atalhos);
+  document.getElementById("abaLivro").addEventListener("click", atalhos);
   for (const [id, fracao] of [["livroLado", 0.4], ["livroGrande", 0.9]]) {
     const botao = document.getElementById(id);
     botao.onclick = () => abrirLivro(fracao);

@@ -9,19 +9,39 @@
   #capitulo, #busca { flex:1; }
   #pagina { width:64px; }
   #area { flex:1; overflow:auto; background:#15101b; }
-  canvas { display:block; margin:0 auto; }
+  #papel { position:relative; margin:0 auto; width:max-content; }
+  canvas { display:block; }
+  .marca { position:absolute; background:#ffd400; opacity:.45; mix-blend-mode:multiply; pointer-events:none; }
+  #estante, #partes { flex:1; }
+  #nomeParte, #prints { flex:1; }
+  .recortando #folha { cursor:crosshair; touch-action:none; }
+  #selecao { position:absolute; border:2px dashed #c0392b; background:#c0392b22; pointer-events:none; }
+  #ver { position:fixed; inset:0; display:flex; flex-direction:column; background:var(--fundo); z-index:5; }
+  #ver[hidden], #selecao[hidden] { display:none; }
+  #ver div:last-child { flex:1; overflow:auto; text-align:center; }
+  #imagem { max-width:100%; }
   #status { margin:4px 8px; }
   .min #leitor, .min .extra { display:none; }
   #leitor { display:flex; flex-direction:column; flex:1; min-height:0; }
 </style>
 <body>
 <div class="barra">
-  <label class="extra">Escolher PDF <input type="file" id="arquivo" accept="application/pdf"></label>
+  <label class="extra">Escolher PDF <input type="file" id="arquivo" accept="application/pdf" multiple></label>
   <span style="flex:1"></span>
   <button id="min">Minimizar</button>
   <button id="fechar">Fechar</button>
 </div>
 <div id="leitor">
+  <div class="barra">
+    <select id="estante" aria-label="Meus PDFs"></select>
+    <button id="remover">Remover PDF</button>
+  </div>
+  <form class="barra" id="salvarParte">
+    <select id="partes" aria-label="Partes salvas"></select>
+    <button type="button" id="apagarParte">Apagar parte</button>
+    <input id="nomeParte" maxlength="60" placeholder="Nome desta parte (ex.: Magias)">
+    <button>Salvar página</button>
+  </form>
   <div class="barra">
     <select id="capitulo" aria-label="Capítulos" hidden></select>
     <button id="ant" title="Página anterior">◀</button>
@@ -35,11 +55,24 @@
     <input id="busca" placeholder="Procurar (ex.: bola de fogo)">
     <button>Próximo resultado</button>
   </form>
-  <p id="status" role="status">Escolha o PDF do seu livro. Ele fica salvo só neste aparelho.</p>
-  <div id="area"><canvas id="folha"></canvas></div>
+  <div class="barra">
+    <button id="recortar" aria-pressed="false">Recortar print</button>
+    <label>Adicionar imagem <input type="file" id="arquivoPrint" accept="image/*" multiple></label>
+    <select id="prints" aria-label="Prints salvos"></select>
+  </div>
+  <p id="status" role="status">Escolha um ou mais PDFs. Eles ficam salvos só neste aparelho.</p>
+  <div id="area"><div id="papel"><canvas id="folha"></canvas><div id="marcas"></div><div id="selecao" hidden></div></div></div>
+</div>
+<div id="ver" hidden>
+  <div class="barra">
+    <strong id="titulo" style="flex:1"></strong>
+    <button id="apagarPrint">Apagar print</button>
+    <button id="voltar">Voltar ao livro</button>
+  </div>
+  <div><img id="imagem" alt=""></div>
 </div>
 <script type="module">
-import { OBR, LIVRO } from "./common.js";
+import { OBR, LIVRO, ESTANTE, livros, PRINTS, prints } from "./common.js";
 import * as pdfjs from "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs";
 const CDN = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/";
 pdfjs.GlobalWorkerOptions.workerSrc = CDN + "build/pdf.worker.min.mjs";
@@ -47,6 +80,7 @@ pdfjs.GlobalWorkerOptions.workerSrc = CDN + "build/pdf.worker.min.mjs";
 const $ = (id) => document.getElementById(id);
 let doc = null, pagina = 1, zoom = 1, tarefa = null, pedido = 0, busca = 0;
 const textos = new Map();
+let atual = null, marcado = "", rolar = false, parte = "";
 const status = (t) => ($("status").textContent = t);
 
 // O PDF fica no IndexedDB deste navegador; nada é enviado para a sala
@@ -70,6 +104,7 @@ async function desenhar() {
   const folha = await doc.getPage(pagina);
   if (meu !== pedido) return;
   tarefa?.cancel();
+  $("marcas").replaceChildren();
   const base = folha.getViewport({ scale: 1 }).width;
   const vista = folha.getViewport({ scale: (($("area").clientWidth - 16) / base) * zoom });
   const tela = $("folha"), dpr = window.devicePixelRatio || 1;
@@ -77,14 +112,88 @@ async function desenhar() {
   tela.height = vista.height * dpr;
   tela.style.width = `${vista.width}px`;
   tarefa = folha.render({ canvasContext: tela.getContext("2d"), viewport: vista, transform: [dpr, 0, 0, dpr, 0, 0] });
-  try { await tarefa.promise; } catch (e) { if (e.name !== "RenderingCancelledException") status("Não foi possível mostrar esta página."); }
+  try {
+    await tarefa.promise;
+    if (marcado) await destacar(folha, vista, meu);
+  } catch (e) { if (e.name !== "RenderingCancelledException") status("Não foi possível mostrar esta página."); }
+}
+
+// Texto da página sem acentos, lembrando de onde veio cada letra
+function indexar(itens) {
+  let texto = "";
+  const origem = [];
+  const por = (c, i, j) => {
+    if (c === " " && texto.endsWith(" ")) return;
+    texto += c;
+    for (let k = 0; k < c.length; k++) origem.push([i, j]);
+  };
+  itens.forEach((item, i) => {
+    let j = 0;
+    for (const c of item.str) {
+      por(/\s/.test(c) ? " " : c.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase(), i, j);
+      j += c.length;
+    }
+    if (item.hasEOL) por(" ", i, j);
+  });
+  return { texto, origem };
+}
+
+async function destacar(folha, vista, meu) {
+  const { items } = await folha.getTextContent();
+  if (meu !== pedido) return;
+  const { texto, origem } = indexar(items);
+  const caixas = [];
+  for (let p = texto.indexOf(marcado); p >= 0; p = texto.indexOf(marcado, p + marcado.length)) {
+    const trechos = new Map(); // item -> [primeira letra, última letra]
+    for (const [i, j] of origem.slice(p, p + marcado.length)) {
+      if (!trechos.has(i)) trechos.set(i, [j, j]);
+      else trechos.get(i)[1] = j;
+    }
+    for (const [i, [de, ate]] of trechos) {
+      const item = items[i], n = item.str.length;
+      if (!n || de >= n) continue;
+      const m = pdfjs.Util.transform(vista.transform, item.transform);
+      const altura = Math.hypot(m[2], m[3]), largura = item.width * vista.scale;
+      const caixa = document.createElement("div");
+      caixa.className = "marca";
+      Object.assign(caixa.style, {
+        left: `${m[4] + (largura * de) / n}px`, top: `${m[5] - altura * 0.85}px`,
+        width: `${(largura * (ate - de + 1)) / n}px`, height: `${altura}px`,
+      });
+      caixas.push(caixa);
+    }
+  }
+  $("marcas").replaceChildren(...caixas);
+  if (rolar && caixas.length) caixas[0].scrollIntoView({ block: "center", inline: "nearest" });
+  rolar = false;
+}
+
+function gravarEstante(lista) {
+  try { localStorage.setItem(ESTANTE, JSON.stringify(lista)); }
+  catch { status("Não foi possível salvar neste navegador."); }
+}
+function mudarAtual(mudanca) {
+  const lista = livros(), livro = lista.find((l) => l.id === atual);
+  if (!livro) return;
+  mudanca(livro);
+  gravarEstante(lista);
+}
+
+function mostrarEstante() {
+  const lista = livros(), livro = lista.find((l) => l.id === atual);
+  $("estante").replaceChildren(new Option(lista.length ? "Meus PDFs..." : "Nenhum PDF salvo", ""), ...lista.map((l) => new Option(l.nome, l.id)));
+  $("estante").value = livro ? atual : "";
+  $("partes").replaceChildren(new Option("Partes salvas...", ""), ...(livro?.marcas ?? []).map((m, i) => new Option(`${m.nome} (p. ${m.pagina})`, i)));
+  $("partes").value = parte;
+  $("remover").disabled = !livro;
+  $("apagarParte").disabled = parte === "";
 }
 
 function ir(n) {
   if (!doc) return;
   pagina = Math.min(doc.numPages, Math.max(1, Math.trunc(n) || 1));
   $("pagina").value = pagina;
-  try { localStorage.setItem("mesa.livro.pagina", pagina); } catch {}
+  mudarAtual((l) => (l.pagina = pagina));
   $("area").scrollTo(0, 0);
   desenhar();
 }
@@ -108,49 +217,124 @@ async function capitulos(pdf) {
   $("capitulo").hidden = opcoes.length === 1;
 }
 
-async function abrir(blob, inicio = 1) {
+let abertura = 0;
+async function abrir(id, inicio) {
+  const meu = ++abertura;
   status("Abrindo o livro...");
   try {
+    const blob = await banco("readonly", (s) => s.get(id));
     const novo = await pdfjs.getDocument({ data: await blob.arrayBuffer(), cMapUrl: CDN + "cmaps/", cMapPacked: true, standardFontDataUrl: CDN + "standard_fonts/" }).promise;
+    if (meu !== abertura) return novo.destroy();
     doc?.destroy();
     doc = novo;
+    atual = id;
+    parte = marcado = "";
     textos.clear();
     busca++;
     $("total").textContent = `de ${doc.numPages}`;
+    $("capitulo").hidden = true;
     status("");
-    ir(inicio);
+    ir(inicio ?? livros().find((l) => l.id === id)?.pagina ?? 1);
+    mostrarEstante();
     capitulos(doc);
   } catch (e) {
     console.error(e);
-    status("Não foi possível abrir. Escolha um PDF sem senha.");
+    status("Não foi possível abrir este PDF. Escolha o arquivo novamente (sem senha).");
   }
 }
 
-const limpar = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ");
+const limpar = (s) => indexar([{ str: s }]).texto;
 $("procurar").onsubmit = async (e) => {
   e.preventDefault();
   const termo = limpar($("busca").value.trim()), pdf = doc, meu = ++busca;
   if (!pdf || !termo) return;
-  for (let i = 1; i <= pdf.numPages; i++) {
+  // termo novo começa na página atual; repetido vai para a próxima
+  const primeiro = termo === marcado ? 1 : 0;
+  marcado = termo;
+  for (let i = primeiro; i < primeiro + pdf.numPages; i++) {
     const n = ((pagina - 1 + i) % pdf.numPages) + 1;
     if (!textos.has(n)) {
       const { items } = await (await pdf.getPage(n)).getTextContent();
       if (meu !== busca) return;
-      textos.set(n, limpar(items.map((t) => t.str + (t.hasEOL ? " " : "")).join("")));
+      textos.set(n, indexar(items).texto);
     }
-    if (textos.get(n).includes(termo)) { status(`Encontrado na página ${n}.`); return ir(n); }
+    if (textos.get(n).includes(termo)) { rolar = true; status(`Encontrado na página ${n}.`); return ir(n); }
     if (i % 10 === 0) status(`Procurando... ${i} de ${pdf.numPages}`);
   }
   status("Nada encontrado. PDFs escaneados (só imagem) não permitem busca.");
+  desenhar();
+};
+$("busca").oninput = () => {
+  if ($("busca").value) return;
+  marcado = "";
+  busca++;
+  $("marcas").replaceChildren();
 };
 
 $("arquivo").onchange = async () => {
-  const [arquivo] = $("arquivo").files;
-  if (!arquivo) return;
-  await abrir(arquivo);
-  try { await banco("readwrite", (s) => s.put(arquivo, "livro")); }
-  catch { status("Livro aberto, mas não coube no armazenamento do navegador."); }
+  let ultimo = null;
+  for (const arquivo of $("arquivo").files) {
+    const id = crypto.randomUUID();
+    try {
+      await banco("readwrite", (s) => s.put(arquivo, id));
+      gravarEstante([...livros(), { id, nome: arquivo.name.replace(/\.pdf$/i, ""), pagina: 1, marcas: [] }]);
+      ultimo = id;
+    } catch { status(`"${arquivo.name}" não coube no armazenamento do navegador.`); }
+  }
+  $("arquivo").value = "";
+  mostrarEstante();
+  navigator.storage?.persist?.();
+  if (ultimo) await abrir(ultimo);
 };
+$("estante").onchange = () => $("estante").value && abrir($("estante").value);
+
+let confirmar;
+$("remover").onclick = async () => {
+  if (!confirmar) {
+    $("remover").textContent = "Confirmar remoção";
+    confirmar = setTimeout(() => { confirmar = null; $("remover").textContent = "Remover PDF"; }, 3000);
+    return;
+  }
+  clearTimeout(confirmar);
+  confirmar = null;
+  $("remover").textContent = "Remover PDF";
+  const id = atual;
+  try { await banco("readwrite", (s) => s.delete(id)); } catch { return status("Não foi possível remover."); }
+  gravarEstante(livros().filter((l) => l.id !== id));
+  abertura++;
+  busca++;
+  doc?.destroy();
+  doc = atual = null;
+  parte = marcado = "";
+  $("marcas").replaceChildren();
+  $("folha").width = $("folha").height = 0;
+  $("total").textContent = $("pagina").value = "";
+  $("capitulo").hidden = true;
+  mostrarEstante();
+  status("PDF removido deste aparelho.");
+};
+
+$("salvarParte").onsubmit = (e) => {
+  e.preventDefault();
+  if (!doc) return;
+  const nome = $("nomeParte").value.trim() || `Página ${pagina}`;
+  mudarAtual((l) => { l.marcas.push({ nome, pagina }); parte = String(l.marcas.length - 1); });
+  $("nomeParte").value = "";
+  mostrarEstante();
+  status(`Parte "${nome}" salva.`);
+};
+$("partes").onchange = () => {
+  parte = $("partes").value;
+  const m = livros().find((l) => l.id === atual)?.marcas[parte];
+  $("apagarParte").disabled = !m;
+  if (m) ir(m.pagina);
+};
+$("apagarParte").onclick = () => {
+  mudarAtual((l) => l.marcas.splice(+parte, 1));
+  parte = "";
+  mostrarEstante();
+};
+
 $("ant").onclick = () => ir(pagina - 1);
 $("prox").onclick = () => ir(pagina + 1);
 $("pagina").onchange = () => ir(+$("pagina").value);
@@ -173,10 +357,120 @@ OBR.onReady(() => {
   };
 });
 
+// Prints: recortes da página ou imagens enviadas, guardados no mesmo banco dos PDFs
+let aberto = null, url = null;
+function mostrarPrints() {
+  const lista = prints();
+  $("prints").replaceChildren(new Option(lista.length ? "Prints salvos..." : "Nenhum print salvo", ""), ...lista.map((p) => new Option(p.nome, p.id)));
+}
+async function guardarPrint(blob, nome) {
+  const id = crypto.randomUUID();
+  try {
+    await banco("readwrite", (s) => s.put(blob, id));
+    localStorage.setItem(PRINTS, JSON.stringify([...prints(), { id, nome }]));
+    mostrarPrints();
+    status(`Print "${nome}" salvo.`);
+  } catch { status("Não foi possível salvar o print neste navegador."); }
+}
+async function verPrint(id) {
+  const item = prints().find((p) => p.id === id);
+  if (!item) return;
+  try {
+    const blob = await banco("readonly", (s) => s.get(id));
+    URL.revokeObjectURL(url);
+    url = URL.createObjectURL(blob);
+    aberto = id;
+    $("imagem").src = url;
+    $("imagem").alt = $("titulo").textContent = item.nome;
+    $("ver").hidden = false;
+  } catch { status("Não foi possível abrir o print."); }
+}
+$("prints").onchange = () => { verPrint($("prints").value); $("prints").value = ""; };
+$("voltar").onclick = () => ($("ver").hidden = true);
+$("apagarPrint").onclick = async () => {
+  if ($("apagarPrint").textContent !== "Confirmar") {
+    $("apagarPrint").textContent = "Confirmar";
+    return setTimeout(() => ($("apagarPrint").textContent = "Apagar print"), 3000);
+  }
+  try { await banco("readwrite", (s) => s.delete(aberto)); } catch { return; }
+  localStorage.setItem(PRINTS, JSON.stringify(prints().filter((p) => p.id !== aberto)));
+  $("ver").hidden = true;
+  mostrarPrints();
+};
+
+const nomeDoPrint = () => $("nomeParte").value.trim() || `Print ${prints().length + 1}`;
+async function adicionarImagens(arquivos) {
+  for (const a of arquivos) {
+    await guardarPrint(a, arquivos.length === 1 && $("nomeParte").value.trim() || a.name.replace(/\.\w+$/, ""));
+  }
+  $("nomeParte").value = "";
+}
+$("arquivoPrint").onchange = async () => { await adicionarImagens([...$("arquivoPrint").files]); $("arquivoPrint").value = ""; };
+// Ctrl+V cola um print tirado fora do leitor
+addEventListener("paste", (e) => {
+  const imagens = [...e.clipboardData.files].filter((a) => a.type.startsWith("image/"));
+  if (imagens.length) { e.preventDefault(); adicionarImagens(imagens); }
+});
+
+// Recorte: arrastar um retângulo sobre a página
+let inicio = null;
+function recorte(ligado) {
+  $("area").classList.toggle("recortando", ligado);
+  $("recortar").setAttribute("aria-pressed", ligado);
+  $("recortar").textContent = ligado ? "Cancelar recorte" : "Recortar print";
+  $("selecao").hidden = true;
+  inicio = null;
+}
+$("recortar").onclick = () => {
+  if (!doc) return status("Abra um PDF primeiro.");
+  const ligar = !$("area").classList.contains("recortando");
+  recorte(ligar);
+  status(ligar ? "Dê um nome (opcional) e arraste sobre a parte que quer salvar." : "");
+};
+const ponto = (e) => {
+  const r = $("folha").getBoundingClientRect();
+  return [Math.min(r.width, Math.max(0, e.clientX - r.left)), Math.min(r.height, Math.max(0, e.clientY - r.top))];
+};
+const retangulo = (a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])];
+$("folha").onpointerdown = (e) => {
+  if (!$("area").classList.contains("recortando")) return;
+  inicio = ponto(e);
+  $("folha").setPointerCapture(e.pointerId);
+};
+$("folha").onpointermove = (e) => {
+  if (!inicio) return;
+  const [x, y, w, h] = retangulo(inicio, ponto(e));
+  Object.assign($("selecao").style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
+  $("selecao").hidden = false;
+};
+$("folha").onpointercancel = () => recorte(false);
+$("folha").onpointerup = (e) => {
+  if (!inicio) return;
+  const [x, y, w, h] = retangulo(inicio, ponto(e));
+  const folha = $("folha"), k = folha.width / folha.clientWidth;
+  recorte(false);
+  if (w < 10 || h < 10) return status("Recorte muito pequeno. Tente de novo.");
+  const tela = Object.assign(document.createElement("canvas"), { width: w * k, height: h * k });
+  tela.getContext("2d").drawImage(folha, x * k, y * k, w * k, h * k, 0, 0, tela.width, tela.height);
+  const nome = nomeDoPrint();
+  $("nomeParte").value = "";
+  tela.toBlob((b) => b && guardarPrint(b, nome), "image/png");
+};
+
+// Quem usou a primeira versão tinha um PDF só: entra na estante
 try {
-  const salvo = await banco("readonly", (s) => s.get("livro"));
-  if (salvo && !doc) await abrir(salvo, +localStorage.getItem("mesa.livro.pagina") || 1);
+  if (!livros().length && (await banco("readonly", (s) => s.count("livro")))) {
+    let pag = 1;
+    try { pag = +localStorage.getItem("mesa.livro.pagina") || 1; } catch {}
+    gravarEstante([{ id: "livro", nome: "Livro do jogador", pagina: pag, marcas: [] }]);
+  }
 } catch {}
+mostrarEstante();
+const pedidoUrl = new URLSearchParams(location.search);
+const inicial = livros().find((l) => l.id === pedidoUrl.get("livro")) ?? livros()[0];
+if (inicial) abrir(inicial.id, +pedidoUrl.get("pagina") || undefined);
+mostrarPrints();
+if (pedidoUrl.get("print")) verPrint(pedidoUrl.get("print"));
 </script>
 </body>
 </html>
