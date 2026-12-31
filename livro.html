@@ -10,7 +10,8 @@
   .icone { padding:7px 0; width:34px; flex:none; }
   #titulo, #nomeLivro { flex:1; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-weight:700; }
   #leitor { position:relative; display:flex; flex-direction:column; flex:1; min-height:0; }
-  #area { flex:1; overflow:auto; background:#15101b; }
+  #area { flex:1; overflow:auto; background:#15101b; cursor:grab; user-select:none; }
+  #area.arrastando { cursor:grabbing; }
   #papel { position:relative; margin:0 auto; width:max-content; }
   canvas { display:block; }
   .marca { position:absolute; background:#ffd400; opacity:.45; mix-blend-mode:multiply; pointer-events:none; }
@@ -480,6 +481,23 @@ function menu(aberto) {
   if (aberto) recorte(false);
 }
 $("abrirMenu").onclick = () => menu($("menu").hidden);
+
+// Arrastar com o mouse move a página (no toque o navegador já faz isso)
+let mao = null;
+const area = $("area");
+area.onpointerdown = (e) => {
+  if (e.pointerType !== "mouse" || e.button !== 0 || area.classList.contains("recortando")) return;
+  e.preventDefault();
+  mao = [e.clientX, e.clientY, area.scrollLeft, area.scrollTop];
+  area.setPointerCapture(e.pointerId);
+  area.classList.add("arrastando");
+};
+area.onpointermove = (e) => {
+  if (!mao) return;
+  area.scrollLeft = mao[2] - (e.clientX - mao[0]);
+  area.scrollTop = mao[3] - (e.clientY - mao[1]);
+};
+area.onlostpointercapture = () => { mao = null; area.classList.remove("arrastando"); };
 
 // Quem usou a primeira versão tinha um PDF só: entra na estante
 try {
