@@ -5,6 +5,7 @@ export const LISTA = "com.musicayoutube/lista";
 
 // Miro (mesmas chaves de antes: o quadro já salvo na sala continua valendo)
 export const MIRO_KEY = "com.exemplo.miro/board";
+export const LIVRO = "com.musicayoutube/livro";
 export const POPOVER = "com.exemplo.miro/popover";
 
 // Aceita o link normal do quadro e devolve o link de incorporação (ou null)

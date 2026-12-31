@@ -8,6 +8,7 @@
   <button type="button" id="abaMusica" aria-pressed="true">Música</button>
   <button type="button" id="abaMiro" aria-pressed="false">Miro</button>
   <button type="button" id="abaChat" aria-pressed="false">Chat</button>
+  <button type="button" id="abaLivro" aria-pressed="false">Livro</button>
 </nav>
 <section id="musica">
 <h1>Música da mesa</h1>
@@ -40,6 +41,12 @@
   <button id="miroLado" class="principal" disabled>Abrir ao lado do mapa</button>
   <button id="miroGrande" disabled>Abrir em tela grande</button>
   <p id="miroStatus" role="status">Carregando...</p>
+</section>
+<section id="livro" hidden>
+  <h1>Livro do jogador</h1>
+  <button id="livroLado" class="principal" style="width:100%;margin-bottom:8px" disabled>Abrir ao lado do mapa</button>
+  <button id="livroGrande" style="width:100%" disabled>Abrir em tela grande</button>
+  <p>Cada pessoa escolhe o próprio PDF, que fica salvo só no aparelho dela.</p>
 </section>
 <section id="chat" hidden>
   <h1>Conversa da mesa</h1>
@@ -113,6 +120,8 @@ function aba(nome) {
   $("musica").classList.toggle("fora", nome !== "musica");
   $("miro").hidden = nome !== "miro";
   $("chat").hidden = nome !== "chat";
+  $("livro").hidden = nome !== "livro";
+  $("abaLivro").setAttribute("aria-pressed", nome === "livro");
   $("abaChat").setAttribute("aria-pressed", nome === "chat");
   document.dispatchEvent(new CustomEvent("aba", { detail: nome }));
   $("abaMusica").setAttribute("aria-pressed", nome === "musica");
@@ -120,6 +129,7 @@ function aba(nome) {
 }
 $("abaMusica").onclick = () => aba("musica");
 $("abaMiro").onclick = () => aba("miro");
+$("abaLivro").onclick = () => aba("livro");
 // o vídeo só aparece se o navegador bloquear o som, para a pessoa poder dar play nele
 function bloqueado(sim) {
   if (sim) aba("musica"); // mostra o botão "Ouvir música"
@@ -295,6 +305,34 @@ OBR.onReady(async () => {
 </script>
 
 <script type="module">
+import { OBR, LIVRO } from "./common.js";
+
+async function abrirLivro(fracao) {
+  const width = await OBR.viewport.getWidth();
+  const height = await OBR.viewport.getHeight();
+  await OBR.popover.close(LIVRO);
+  await OBR.popover.open({
+    id: LIVRO,
+    url: "/musica-youtube/livro.html",
+    width: Math.round(width * fracao),
+    height: Math.round(height * 0.8),
+    anchorReference: "POSITION",
+    anchorPosition: { left: 10, top: height - 60 }, // à esquerda; o Miro abre à direita
+    transformOrigin: { horizontal: "LEFT", vertical: "BOTTOM" },
+    disableClickAway: true,
+  });
+}
+
+OBR.onReady(() => {
+  for (const [id, fracao] of [["livroLado", 0.4], ["livroGrande", 0.9]]) {
+    const botao = document.getElementById(id);
+    botao.onclick = () => abrirLivro(fracao);
+    botao.disabled = false;
+  }
+});
+</script>
+
+<script type="module">
 import { OBR } from "./common.js";
 import { CANAL, historico, guardar, marcarAba, partes, volumeAviso, salvarVolume, tocarAviso } from "./chat.js";
 
@@ -336,12 +374,13 @@ OBR.onReady(() => {
   marcarAba(false);
   $("abaChat").onclick = () => $("chat").hidden && abrirChat();
   function abrirChat() {
-    for (const [id, visivel] of [["musica", false], ["miro", false], ["chat", true]]) {
+    for (const [id, visivel] of [["musica", false], ["miro", false], ["livro", false], ["chat", true]]) {
       if (id === "musica") $(id).classList.toggle("fora", !visivel);
       else $(id).hidden = !visivel;
     }
     $("abaMusica").setAttribute("aria-pressed", "false");
     $("abaMiro").setAttribute("aria-pressed", "false");
+    $("abaLivro").setAttribute("aria-pressed", "false");
     $("abaChat").setAttribute("aria-pressed", "true");
     marcarAba(true);
     OBR.action.setBadgeText(undefined);
