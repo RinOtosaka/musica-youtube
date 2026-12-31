@@ -43,6 +43,7 @@
   <form class="barra" id="procurar">
     <input id="busca" placeholder="Procurar no livro">
     <button>Buscar</button>
+    <button type="button" id="voltarBusca" class="icone" title="Voltar à última pesquisa" aria-label="Voltar à última pesquisa" disabled>↩</button>
   </form>
   <p id="status" role="status"></p>
   <div id="area"><div id="papel"><canvas id="folha"></canvas><div id="marcas"></div><div id="selecao" hidden></div></div></div>
@@ -200,6 +201,7 @@ function mostrarEstante() {
   $("partes").replaceChildren(new Option("Partes salvas...", ""), ...(livro?.marcas ?? []).map((m, i) => new Option(`${m.nome} (p. ${m.pagina})`, i)));
   $("partes").value = parte;
   $("remover").disabled = !livro;
+  $("voltarBusca").disabled = !livro?.ultima;
   $("nomeLivro").textContent = livro?.nome ?? "";
   $("apagarParte").disabled = parte === "";
 }
@@ -273,11 +275,27 @@ $("procurar").onsubmit = async (e) => {
       if (meu !== busca) return;
       textos.set(n, indexar(items).texto);
     }
-    if (textos.get(n).includes(termo)) { rolar = true; achado = n; status(`Encontrado na página ${n}.`); return ir(n); }
+    if (textos.get(n).includes(termo)) { rolar = true; achado = n;
+      mudarAtual((l) => (l.ultima = { termo, texto: $("busca").value.trim(), pagina: n }));
+      $("voltarBusca").disabled = false;
+      status(`Encontrado na página ${n}.`); return ir(n); }
     if (i % 10 === 0) status(`Procurando... ${i} de ${pdf.numPages}`);
   }
   status("Nada encontrado. PDFs escaneados (só imagem) não permitem busca.");
   desenhar();
+};
+// Volta ao último resultado, mesmo depois de folhear ou reabrir o livro
+$("voltarBusca").onclick = () => {
+  const ultima = livros().find((l) => l.id === atual)?.ultima;
+  if (!ultima) return;
+  busca++;
+  menu(false);
+  $("busca").value = ultima.texto;
+  marcado = ultima.termo;
+  achado = ultima.pagina;
+  rolar = true;
+  status(`Última pesquisa: "${ultima.texto}", página ${achado}.`);
+  ir(achado);
 };
 $("busca").oninput = () => {
   if ($("busca").value) return;
